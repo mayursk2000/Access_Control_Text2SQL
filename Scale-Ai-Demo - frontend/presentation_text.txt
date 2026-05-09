@@ -1,0 +1,255 @@
+Slides: 26
+--- Slide 1 ---
+  PRIVACY  •  TEXT-TO-SQL
+  Privacy-Preserving Text-to-SQL agents
+  STAT GR5293  ·  GenAI with LLMs  ·  Spring 2026
+  Mayur Kulkarni (msk2277)
+  Prajwal Raghunath (pr2789)
+  Rencong Jiang (rj2798)
+--- Slide 2 ---
+  01
+  PART
+  Problem Statement
+  Context and background and Research Question
+--- Slide 3 ---
+  A single innocent SQL query can reveal private information
+  Aggregates over tiny groups are not aggregates, they are identities.
+  ANALYST  ASKS:
+  “What is the average salary by department?”
+  SQL QUERIES EMITS:
+  SELECT department, AVG(salary)
+  FROM   compensation
+  GROUP  BY department;
+  DATABASE  RETURNS:
+  Identity disclosure (k-anonymity):
+  Small groups make individuals re-identifiable
+  Attribute disclosure (l-diversity):
+  Homogeneous groups reveal sensitive attributes
+  Inference disclosure:
+  Combining queries can reveal individual data.
+  01  ·  The Problem
+  Problems
+--- Slide 4 ---
+  Why existing approaches don't fit HR analytics
+  02  ·  CURRENT STATE
+  ✗
+  Differential privacy
+  Adds calibrated noise. HR analytics needs absolute numbers — noisy salaries break budget decisions.
+  ✗
+  Pre-aggregated cubes
+  Pre-built reports are safe but inflexible — they can only answer pre-approved questions.
+  ✗
+  Manual SQL review
+  A privacy team eyeballs each query. Slow, expensive, inconsistent.
+  ✗
+  Post-hoc redaction
+  Drop unsafe rows after running the query. Loses utility — could have shown a coarser, still-useful answer.
+--- Slide 5 ---
+  OUR  SOLUTION
+  Privacy lives in the system, not the LLM.
+  REWRITE
+  Every SQL the agent emits, intercepted.
+  GENERALISE
+  Walk the org tree bottom-up until safe.
+  EXACT
+  Real averages. No noise, no rounding.
+  no calibrated noise   ·   no question pre-approval   ·   no manual review   ·   sub-100 ms
+  04  ·  Our Approach
+--- Slide 6 ---
+  02
+  PART
+  Methodologies and impact
+  Technical Innovations and Practical Impact
+--- Slide 7 ---
+  System architecture
+  Privacy choke-point lives in the rewriter, not the LLM.
+  05  ·  Architecture
+--- Slide 8 ---
+  The Agent
+  Three nodes, one conditional edge — translate → rewrite & execute → format. Privacy-unaware by design.
+  06  ·  LangGraph Agent
+  generate_sql
+  1. Translate
+  Schema-aware prompt
+  GPT-4o · temp = 0
+  Returns SQL or NOT_ANALYTICAL
+  execute_sql
+  2.Rewrite + Execute
+  Privacy choke-point
+  rewriter.transform_query(sql)
+  Runs the safe SQL on DuckDB
+  format_response
+  3.Format
+  Strips __suppressed__ rows
+  Renders the result
+  Surfaces any errors
+  Generate node prompt rules: only SQL · qualify columns · DuckDB syntax · GROUP BY department · exact dept names · NOT_ANALYTICAL for off-topic
+--- Slide 9 ---
+  Coarsening Algorithm
+--- Slide 10 ---
+  Policies are declarative and pluggable
+  Two predicates ship out of the box: contributor (k-anonymity-like) and diversity (l-diversity-like).
+  CONTRIBUTOR  (k-anonymity)
+  SOURCES   compensation
+  DIMENSION users
+  HIERARCHY dept_hierarchy
+  REPAIR    COARSEN
+  PREDICATE contributor_threshold
+  CONSTRAINT COUNT(DISTINCT employee_id)
+  >= MAX(users.k_threshold)
+  ON FAIL   KILL
+  ROLES  /  THRESHOLDS
+  k=1 → VP (full granularity)
+  k=5 → associate
+  k=10 → intern
+  DIVERSITY  (l-diversity)
+  SOURCES   compensation
+  DIMENSION users
+  HIERARCHY dept_hierarchy
+  REPAIR    COARSEN
+  PREDICATE subgroup_diversity
+  CONSTRAINT COUNT(DISTINCT seniority)
+  >= MAX(users.d_threshold)
+  ON FAIL   KILL
+  ROLES  /  THRESHOLDS
+  d=1 → no constraint
+  d=2 → at least 2 seniority bands
+  d=3 → all three present
+  08  ·  DFC Policy Language
+--- Slide 11 ---
+  The disclosure ledger
+  Defends against tracker attacks across multiple queries within a session.
+--- Slide 12 ---
+--- Slide 13 ---
+  03
+  PART
+  Evaluation
+  Quantitative Metrics and Qualitative Analysis
+--- Slide 14 ---
+  Evaluation — three different axis
+  Correctness on small data → failure-case contrast → large-scale sweep.
+  01
+  Correctness Invariants
+  demo.duckdb
+  6 depts · 97 employees
+  16 invariants across 7 suites
+  Closest thing to a unit-test suite — SQL generation, routing, privacy, monotonicity, predicate differentiation, end-to-end smoke.
+  02
+  Failure-Case Contrast
+  demo_complex.duckdb
+  13 depts · 144 employees
+  4 contrast scenarios
+  Print naive SQL output (with LEAK / ok marks) next to SafeCoarsen output. Qualitative — makes the system's behaviour visible.
+  03
+  Large-Scale Sweep
+  demo_huge.duckdb
+  90 depts · 2,940 employees
+  10 sweep points
+  k ∈ {2, 5, 10, 25, 50, 100, 250} and d ∈ {1, 2, 3}. Reports leaks, repairs, utility %, latency at each point.
+  10  ·  Evaluation Methodology
+--- Slide 15 ---
+  Synthetic data — the 90-department DB
+  Long-tailed dept-size distribution + 57 mono-seniority depts → drives every privacy edge case.
+  90
+  departments
+  2,940
+  employees
+  4
+  singletons
+  57
+  mono-seniority
+  11  ·  Database
+--- Slide 16 ---
+  Eval 1 — correctness on small DB
+  16 / 16 invariants pass · 7 suites · ~7 GPT-4o calls per run · ~30s end-to-end
+  EVAL  1  ·  CORRECTNESS
+  16 / 16
+  invariants passed
+  ROLE  MONOTONICITY  ·  output coarsens as the role gets less trusted
+  PREDICATE  DIFFERENTIATION  ·  contributor and diversity coarsen differently
+  Same DB, same SQL — Security passes diversity (mid + senior employees) but is too small for contributor k≥5, so it gets absorbed into Product Division.
+  12  ·  Eval 1 · Correctness
+--- Slide 17 ---
+  Eval 2 — failure-case contrast
+  Print naive output (with LEAK marks) next to SafeCoarsen output. 38 / 38 leaks repaired across 4 scenarios.
+  FOUR  SCENARIOS  on  demo_complex.duckdb  (13 depts · 144 employees)
+  WALKED  EXAMPLE  ·  Case 1 — Contributor k ≥ 5
+  NAIVE  SQL  ·  6 leaks (red rows)
+  SAFECOARSEN  ·  9 safe rows (Executive merged from leak singletons)
+  CEO Office + Internal Audit + Principals = 5 employees → 'Executive' rollup. Smallest possible safe label, exactly meeting k = 5.
+  13  ·  Eval 2 · Failure-Case Contrast
+--- Slide 18 ---
+  Eval 3 — large-scale sweep on huge DB
+  499 ground-truth leaks across 10 threshold configurations · 0 violations after rewrite.
+  499
+  naive leaks across the sweep
+  0
+  safe-output violations
+  100%
+  repair rate
+  47ms
+  median rewrite latency
+  Repair is monotone — stricter k → fewer safe groups, larger rollups, never silently weakens.
+  14  ·  Results — Eval 3
+--- Slide 19 ---
+  Per-department leak status across thresholds
+  Each row = one of 90 departments (sorted by size). Pink = department leaks at that k. As k tightens, the green region shrinks from the top.
+  TINY  TEAMS  LEAK  EVERYWHERE
+  C-suite singletons (CEO, CFO, COO, CTO Office) leak at every k threshold ≥ 2 — they are visible across the whole right edge of the heatmap.
+  MID-SIZED  TEAMS  ·  the inflection
+  30+ departments cross from green to pink in the 25-100 band — this is where utility starts dropping below 50% (Eval 3 frontier).
+  LARGE  DEPARTMENTS  ·  always safe
+  Backend Services (250), SMB (200), Frontend Web (180) and other large depts stay green even at k ≥ 100 — no rollup needed.
+  15  ·  Per-Dept Leak Map
+--- Slide 20 ---
+  The privacy–utility frontier
+  Cost is paid in granularity — under strict thresholds, departments collapse into divisions or the company root.
+  k≥2 → 96% utility · block 1-person leaks   |   k≥10 → 73% · routine reporting   |   k≥25 → 46% · external sharing   |   k≥100 → 20% · press-grade
+  16  ·  Privacy–Utility
+--- Slide 21 ---
+  Performance & roll-up behaviour
+  Median 47ms rewrite latency · roll-ups visibly climb the hierarchy as the threshold tightens.
+  Stricter k → output rolls up the org tree.
+  47 ms ≪ 500–2000 ms LLM round trip
+  The rewriter is the dominant cost over DuckDB itself, but it is nowhere near the system bottleneck.
+  17  ·  Performance
+--- Slide 22 ---
+  Live Demo
+  5-step Streamlit wizard  ·  Setup → Failure → System → Fix → Try It Yourself
+  uv run streamlit run app.py
+  18  ·  Demo
+--- Slide 23 ---
+  Thank you for your attention
+  18  ·  Demo
+--- Slide 24 ---
+  Backup slides
+--- Slide 25 ---
+  Threat model and assumptions
+  Who we are protecting against
+  03  ·  Threat Model
+  1
+  Insider Analyst Threat
+  Employees with role-based access
+  Risk: leaks individual-level data
+  Accidental or adversarial
+  2
+  Agent: Honest but Unaware
+  Translates question → SQL
+  No knowledge of policy
+  Trusted for translation, not privacy
+  3
+  Database: Correct
+  Compensation data accurate
+  Hierarchy and seniority bands accurate
+  Data poisoning out of scope
+  4
+  Rewriter: Trusted
+  Trusted computing base
+  Holds policy, predicates, merges
+  The security boundary
+  5
+  Hierarchy: Structural, Not Sensitive
+  Org shape is non-confidential
+  Rolled-up labels are safe
+  Only individual data is sensitive
+--- Slide 26 ---
