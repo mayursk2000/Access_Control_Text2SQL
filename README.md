@@ -48,7 +48,11 @@ uv run streamlit run app.py
 
 For pip, create and activate a virtual environment, then run `python -m pip install -r requirements.txt` and `streamlit run app.py`.
 
-Copy `.env.example` to `.env` and set `OPENAI_API_KEY` to use the GPT-4o agent and the interactive chat step. The first four Streamlit steps and the plotting pipeline work without an API key. The app reads only this repository's `.env` file.
+The Streamlit app is a single-screen comparison: choose a sample question, set a minimum group size, and see the original and rewritten results side by side. SQL details are collapsed by default. Samples and the plotting pipeline need no API key.
+
+For live questions, visitors enter their own OpenAI API key in the password field. Each request uses that visitor's key with GPT-4o; it never falls back to the host's key. The key is sent to the app server and OpenAI, kept in that visitor's Streamlit session, and is not written to project files. **Forget my key** clears the input. Requests are billed to the visitor's OpenAI account.
+
+The CLI and evaluation harnesses still use `OPENAI_API_KEY` from the environment or the repository's `.env` file.
 
 The package is intended for an editable installation from this research checkout so it can locate the supplied databases and documentation assets. Database paths are resolved relative to the repository. Set `SAFECOARSEN_DATA_DIR` to use a separate directory; it must contain or be populated with the three demo databases.
 
@@ -61,12 +65,11 @@ In [Streamlit Community Cloud](https://share.streamlit.io/), create an app with:
 - Main file: `app.py`
 - Python version: `3.13` in Advanced settings
 
-The first four walkthrough steps work without secrets. To enable live chat, add
-`OPENAI_API_KEY = "your-key"` in the app's Secrets settings. Model requests use that
-key's account and incur its API charges. Keep the key out of GitHub.
+Leave the hosting Secrets editor empty. The demo uses visitor-provided keys for live questions, so the owner does not need to supply a shared API key.
 
-Each visitor gets a separate in-memory copy of the synthetic database and a private
-disclosure ledger. The walkthrough and live chat also use separate database sessions.
+Each visitor gets separate in-memory copies of the synthetic database and private
+disclosure ledgers for samples and live questions. Generated SQL is restricted to
+department-level aggregate queries, and the demo database cannot access external files.
 The deployed app's URL is the link to share with viewers.
 
 ## Reproduce the databases and figures
