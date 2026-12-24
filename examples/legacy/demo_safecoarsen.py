@@ -1,9 +1,11 @@
 """demo_safecoarsen.py — Role-Adaptive Safe Query Repair Demo."""
 
 import duckdb
-from sql_rewriter import SQLRewriter, DFCPolicy, Resolution
+from safecoarsen.rewriter import SQLRewriter, DFCPolicy, Resolution
 
-DB_PATH = "demo.duckdb"
+from safecoarsen.paths import DATA_DIR
+
+DB_PATH = str(DATA_DIR / "demo.duckdb")
 
 AGENT_QUERY = """
     SELECT department, AVG(salary) AS avg_salary

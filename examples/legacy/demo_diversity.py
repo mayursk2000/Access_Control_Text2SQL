@@ -8,13 +8,15 @@ Run from the Scale-Ai-Demo root:
     python demo_diversity.py
 
 Prerequisites:
-    python setup_demo_db.py   (run once to create demo.duckdb)
+    python -m safecoarsen.datasets.setup_demo_db   (run once to create demo.duckdb)
 """
 
 import duckdb
-from sql_rewriter import SQLRewriter, DFCPolicy, Resolution
+from safecoarsen.rewriter import SQLRewriter, DFCPolicy, Resolution
 
-DB_PATH = "demo.duckdb"
+from safecoarsen.paths import DATA_DIR
+
+DB_PATH = str(DATA_DIR / "demo.duckdb")
 
 AGENT_QUERY = """
     SELECT department, AVG(salary) AS avg_salary

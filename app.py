@@ -20,16 +20,19 @@ import duckdb
 import pandas as pd
 import streamlit as st
 from dotenv import load_dotenv
-load_dotenv()
+from safecoarsen.paths import ENV_FILE
+load_dotenv(ENV_FILE)
 
 # Reuse the LLM-free rewriter setup + helpers from make_plots.py
-from make_plots import (
+from safecoarsen.visualization import (
     open_session, build_descendants, swap_policy, set_thresholds,
     label_count, label_seniority, filter_suppressed, classify_label,
     REF_SQL,
 )
 
-DB_PATH = "demo_huge.duckdb"
+from safecoarsen.paths import DATA_DIR, IMAGE_DIR
+
+DB_PATH = str(DATA_DIR / "demo_huge.duckdb")
 
 # ---------------------------------------------------------------------------
 # Page config + styling
@@ -74,11 +77,11 @@ def _bootstrap():
     """Single shared bundle so we never open two DuckDB connections to the same file
     (DuckDB rejects re-registering the `kill` UDF across connections to the same DB)."""
     if not os.path.exists(DB_PATH):
-        st.error(f"`{DB_PATH}` not found. Run `python setup_huge_db.py` first.")
+        st.error(f"`{DB_PATH}` not found. Run `python -m safecoarsen.datasets.setup_huge_db` first.")
         st.stop()
 
     if os.environ.get("OPENAI_API_KEY"):
-        from text2sql_agent_v2 import Text2SQLSession
+        from safecoarsen.agent import Text2SQLSession
         sess = Text2SQLSession(db_path=DB_PATH)
         conn, rw, ledger = sess.conn, sess.rewriter, sess._ledger
     else:
@@ -347,7 +350,7 @@ def page_setup():
 
     col_a, col_b = st.columns([2, 1])
     with col_a:
-        st.image("images/04_dept_size_distribution.png",
+        st.image(str(IMAGE_DIR / "04_dept_size_distribution.png"),
                  caption="Department size distribution across all 90 departments")
     with col_b:
         st.markdown("**Largest departments**")
@@ -634,11 +637,11 @@ def page_fix():
 
     # Where it sits in the hierarchy
     st.markdown("### Where the safe output sits in the hierarchy")
-    st.image("images/03_rollup_distribution.png",
+    st.image(str(IMAGE_DIR / "03_rollup_distribution.png"),
              caption="Stricter threshold → SafeCoarsen output rolls up the org tree.")
 
     st.markdown("### How this scales across thresholds")
-    st.image("images/01_leaks_vs_safecoarsen.png",
+    st.image(str(IMAGE_DIR / "01_leaks_vs_safecoarsen.png"),
              caption="Across the 10-point sweep on this DB: 499 naive leaks → 0 violations.")
 
     st.markdown("---")
@@ -717,7 +720,7 @@ def page_try():
 
     if st.button("**Run query**", type="primary", use_container_width=True):
         with st.spinner("Asking the agent..."):
-            from text2sql_agent_v2 import AgentState
+            from safecoarsen.agent import AgentState
             initial: AgentState = {
                 "question": question,
                 "sql": "",

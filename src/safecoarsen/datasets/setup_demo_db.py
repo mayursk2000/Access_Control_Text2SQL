@@ -1,7 +1,7 @@
 """setup_demo_db.py — Creates and seeds the DuckDB file for the SafeCoarsen demo.
 
 Run once before the demo:
-    python setup_demo_db.py
+    python -m safecoarsen.datasets.setup_demo_db
 
 Produces: demo.duckdb
 
@@ -31,7 +31,9 @@ import os
 # Configuration — admin declares this once
 # ---------------------------------------------------------------------------
 
-DB_PATH = "demo.duckdb"
+from safecoarsen.paths import DATA_DIR
+
+DB_PATH = str(DATA_DIR / "demo.duckdb")
 
 # Org hierarchy: node -> parent (None = root)
 HIERARCHY = [
@@ -186,6 +188,7 @@ def verify(conn: duckdb.DuckDBPyConnection) -> None:
 # ---------------------------------------------------------------------------
 
 def main() -> None:
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
     if os.path.exists(DB_PATH):
         os.remove(DB_PATH)
         print(f"Removed existing {DB_PATH}")

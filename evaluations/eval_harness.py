@@ -11,8 +11,8 @@ What it tests
 7. End-to-end smoke       — full LLM -> rewriter -> safe results pipeline.
 
 Run:
-    python setup_demo_db.py        # once
-    python eval_harness.py
+    python -m safecoarsen.datasets.setup_demo_db        # once
+    python evaluations/eval_harness.py
 """
 
 from __future__ import annotations
@@ -24,11 +24,14 @@ from contextlib import redirect_stdout
 from dataclasses import dataclass, field
 
 from dotenv import load_dotenv
-load_dotenv()
+from safecoarsen.paths import ENV_FILE
+load_dotenv(ENV_FILE)
 
-from text2sql_agent_v2 import Text2SQLSession, AgentState
+from safecoarsen.agent import Text2SQLSession, AgentState
 
-DB_PATH = "demo.duckdb"
+from safecoarsen.paths import DATA_DIR
+
+DB_PATH = str(DATA_DIR / "demo.duckdb")
 
 # Reference SQL used by the privacy / monotonicity / differentiation tests.
 # Picking one canonical query so privacy ground-truth checks are tractable
@@ -361,7 +364,7 @@ def print_report() -> int:
 
 def main() -> int:
     if not os.path.exists(DB_PATH):
-        print(f"Error: {DB_PATH} not found. Run 'python setup_demo_db.py' first.")
+        print(f"Error: {DB_PATH} not found. Run 'python -m safecoarsen.datasets.setup_demo_db' first.")
         return 2
     if not os.environ.get("OPENAI_API_KEY"):
         print("Error: OPENAI_API_KEY is not set.")

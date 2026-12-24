@@ -18,7 +18,9 @@ import os
 import random
 import duckdb
 
-DB_PATH = "demo_huge.duckdb"
+from safecoarsen.paths import DATA_DIR
+
+DB_PATH = str(DATA_DIR / "demo_huge.duckdb")
 RANDOM_SEED = 91
 
 # (division, group, dept, count, salary_low, salary_high)
@@ -180,6 +182,7 @@ def build_hierarchy() -> list[tuple[str, str | None]]:
 
 
 def build() -> None:
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
     if os.path.exists(DB_PATH):
         os.remove(DB_PATH)
     conn = duckdb.connect(DB_PATH)

@@ -16,7 +16,7 @@ from langchain_openai import ChatOpenAI
 from langchain_core.messages import SystemMessage, HumanMessage
 from langgraph.graph import StateGraph, END
 
-from sql_rewriter_v2 import SQLRewriter, DFCPolicy, Resolution, DisclosureLedger, build_hierarchy_dict
+from safecoarsen.rewriter import SQLRewriter, DFCPolicy, Resolution, DisclosureLedger, build_hierarchy_dict
 
 
 # ---------------------------------------------------------------------------

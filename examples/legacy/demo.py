@@ -4,9 +4,12 @@ import os
 import sys
 
 from dotenv import load_dotenv
-load_dotenv()
+from safecoarsen.paths import ENV_FILE
+load_dotenv(ENV_FILE)
 
-DB_PATH = "demo.duckdb"
+from safecoarsen.paths import DATA_DIR
+
+DB_PATH = str(DATA_DIR / "demo.duckdb")
 
 BANNER = """
 ════════════════════════════════════════════════════════════════════════
@@ -61,7 +64,7 @@ def main() -> None:
         sys.exit(1)
 
     if not os.path.exists(DB_PATH):
-        print(f"Error: {DB_PATH} not found. Run 'python setup_demo_db.py' first.")
+        print(f"Error: {DB_PATH} not found. Run 'python -m safecoarsen.datasets.setup_demo_db' first.")
         sys.exit(1)
 
     print(BANNER)

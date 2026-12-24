@@ -14,7 +14,9 @@ import os
 import random
 import duckdb
 
-DB_PATH = "demo_complex.duckdb"
+from safecoarsen.paths import DATA_DIR
+
+DB_PATH = str(DATA_DIR / "demo_complex.duckdb")
 RANDOM_SEED = 17
 
 # Department config: parent, headcount, salary range.
@@ -78,6 +80,7 @@ def derive_seniority(salary: float) -> str:
 
 
 def build() -> None:
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
     if os.path.exists(DB_PATH):
         os.remove(DB_PATH)
 

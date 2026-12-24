@@ -11,7 +11,7 @@ Run from the Scale-Ai-Demo root:
     python demo_unified.py
 
 Prerequisites:
-    python setup_demo_db.py   (run once)
+    python -m safecoarsen.datasets.setup_demo_db   (run once)
     OPENAI_API_KEY env var set
 """
 
@@ -20,11 +20,14 @@ import sys
 import duckdb
 
 from dotenv import load_dotenv
-load_dotenv()
+from safecoarsen.paths import ENV_FILE
+load_dotenv(ENV_FILE)
 
-from sql_rewriter_v2 import SQLRewriter, DFCPolicy
+from safecoarsen.rewriter import SQLRewriter, DFCPolicy
 
-DB_PATH = "demo.duckdb"
+from safecoarsen.paths import DATA_DIR
+
+DB_PATH = str(DATA_DIR / "demo.duckdb")
 
 AGENT_QUERY = "SELECT department, AVG(salary) AS avg_salary FROM compensation GROUP BY department"
 
@@ -366,7 +369,7 @@ def interactive(conn, rewriter):
     print("    quit                                   exit")
     print()
 
-    from text2sql_agent_v2 import Text2SQLSession
+    from safecoarsen.agent import Text2SQLSession
     session = Text2SQLSession(db_path=DB_PATH)
     session.set_role("associate")
     session.set_predicate("contributor")
@@ -461,7 +464,7 @@ def interactive(conn, rewriter):
 
 def main():
     if not os.path.exists(DB_PATH):
-        print(f"Error: {DB_PATH} not found. Run 'python setup_demo_db.py' first.")
+        print(f"Error: {DB_PATH} not found. Run 'python -m safecoarsen.datasets.setup_demo_db' first.")
         sys.exit(1)
 
     conn = duckdb.connect(DB_PATH)

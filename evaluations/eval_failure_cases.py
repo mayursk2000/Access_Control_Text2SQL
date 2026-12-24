@@ -9,8 +9,8 @@ The goal is to show, on a deliberately-edge-case database, what the system
 actually catches and how it repairs it.
 
 Run:
-    python setup_complex_db.py        # once
-    python eval_failure_cases.py
+    python -m safecoarsen.datasets.setup_complex_db        # once
+    python evaluations/eval_failure_cases.py
 """
 
 from __future__ import annotations
@@ -20,11 +20,14 @@ import sys
 from dataclasses import dataclass
 
 from dotenv import load_dotenv
-load_dotenv()
+from safecoarsen.paths import ENV_FILE
+load_dotenv(ENV_FILE)
 
-from text2sql_agent_v2 import Text2SQLSession
+from safecoarsen.agent import Text2SQLSession
 
-DB_PATH = "demo_complex.duckdb"
+from safecoarsen.paths import DATA_DIR
+
+DB_PATH = str(DATA_DIR / "demo_complex.duckdb")
 REF_SQL = (
     "SELECT department, AVG(salary) AS avg_salary "
     "FROM compensation GROUP BY department"
@@ -227,7 +230,7 @@ def run_case(session: Text2SQLSession, desc: dict[str, set[str]], case: Case) ->
 def main() -> int:
     if not os.path.exists(DB_PATH):
         print(f"{DB_PATH} not found. Building it now...")
-        from setup_complex_db import build
+        from safecoarsen.datasets.setup_complex_db import build
         build()
     if not os.environ.get("OPENAI_API_KEY"):
         print("Error: OPENAI_API_KEY required (Text2SQLSession ctor instantiates ChatOpenAI).")

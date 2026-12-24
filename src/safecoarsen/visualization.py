@@ -5,8 +5,8 @@ from the helper functions in text2sql_agent_v2 and runs the same sweep used
 by eval_huge.py, then plots.
 
 Run:
-    python setup_huge_db.py    # if not already
-    python make_plots.py
+    python -m safecoarsen.datasets.setup_huge_db    # if not already
+    python -m safecoarsen.visualization
 """
 from __future__ import annotations
 
@@ -21,17 +21,21 @@ import matplotlib.patches as mpatches
 from matplotlib.colors import ListedColormap
 import numpy as np
 
-from text2sql_agent_v2 import (
+from safecoarsen.agent import (
     _make_predicate, _make_merge, _label,
     _build_diversity_family,
     POLICY_CONTRIBUTOR, POLICY_DIVERSITY,
 )
-from sql_rewriter_v2 import (
+from safecoarsen.rewriter import (
     SQLRewriter, DFCPolicy, DisclosureLedger, build_hierarchy_dict,
 )
 
-DB_PATH = "demo_huge.duckdb"
-OUT_DIR = "images"
+from safecoarsen.paths import DATA_DIR
+
+DB_PATH = str(DATA_DIR / "demo_huge.duckdb")
+from safecoarsen.paths import IMAGE_DIR
+
+OUT_DIR = str(IMAGE_DIR)
 REF_SQL = (
     "SELECT department, AVG(salary) AS avg_salary "
     "FROM compensation GROUP BY department"
@@ -646,7 +650,7 @@ def plot_seniority_breakdown(conn) -> None:
 def main() -> int:
     if not os.path.exists(DB_PATH):
         print(f"{DB_PATH} not found. Building it...")
-        from setup_huge_db import build
+        from safecoarsen.datasets.setup_huge_db import build
         build()
     os.makedirs(OUT_DIR, exist_ok=True)
 

@@ -16,7 +16,7 @@ from langchain_openai import ChatOpenAI
 from langchain_core.messages import SystemMessage, HumanMessage
 from langgraph.graph import StateGraph, END
 
-from sql_rewriter import SQLRewriter, DFCPolicy, Resolution
+from safecoarsen.rewriter import SQLRewriter, DFCPolicy, Resolution
 
 # ---------------------------------------------------------------------------
 # Schema context fed to the LLM

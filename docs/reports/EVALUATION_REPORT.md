@@ -1,14 +1,14 @@
 # Text2SQL + SafeCoarsen — Evaluation Report
 
 **Repo:** `Scale-Ai-Demo - frontend`
-**System under test:** [text2sql_agent_v2.py](text2sql_agent_v2.py) (LangGraph agent) wrapped by [sql_rewriter_v2/](sql_rewriter_v2/) (SafeCoarsen rewriter)
+**System under test:** [text2sql_agent_v2.py](../../src/safecoarsen/agent.py) (LangGraph agent) wrapped by [sql_rewriter_v2/](../../src/safecoarsen/rewriter/) (SafeCoarsen rewriter)
 **Date run:** 2026-05-05
 
 ---
 
 ## At a glance
 
-![Evaluation dashboard](images/09_summary_dashboard.png)
+![Evaluation dashboard](../images/09_summary_dashboard.png)
 
 Across the large-scale sweep — 90 departments, 27 groups, 8 divisions, 2,940 employees, 10 threshold configurations — **499 / 499 ground-truth privacy leaks were repaired with 0 violations**. The four panels above:
 - **Top-left:** how many groups violate each threshold under naive SQL (red) vs SafeCoarsen (green, all zero).
@@ -16,7 +16,7 @@ Across the large-scale sweep — 90 departments, 27 groups, 8 divisions, 2,940 e
 - **Bottom-left:** utility decay (fraction of original groups preserved) as `k` tightens.
 - **Bottom-right:** how SafeCoarsen places its output — leaves vs groups vs divisions vs the company root — at each threshold.
 
-All ten plots are saved in [images/](images/) and embedded in the relevant sections below.
+All ten plots are saved in [images/](../images/) and embedded in the relevant sections below.
 
 ---
 
@@ -60,7 +60,7 @@ When a leaf department fails the predicate, SafeCoarsen merges it with siblings 
 
 ## 2. Evaluation 1 — Correctness Harness
 
-**Script:** [eval_harness.py](eval_harness.py)
+**Script:** [eval_harness.py](../../evaluations/eval_harness.py)
 **Database:** `demo.duckdb` (default — 6 departments, 97 employees)
 
 ### 2.1 Design
@@ -148,8 +148,8 @@ Different labels — confirms the rewriter coarsens differently per predicate, o
 ## 3. Evaluation 2 — Failure-Case Harness (compare and contrast)
 
 **Scripts:**
-- [setup_complex_db.py](setup_complex_db.py) — builds `demo_complex.duckdb`
-- [eval_failure_cases.py](eval_failure_cases.py) — runs naive vs SafeCoarsen comparison
+- [setup_complex_db.py](../../src/safecoarsen/datasets/setup_complex_db.py) — builds `demo_complex.duckdb`
+- [eval_failure_cases.py](../../evaluations/eval_failure_cases.py) — runs naive vs SafeCoarsen comparison
 
 The first harness verifies behaviour on the small default DB. To stress the system and visibly contrast naive SQL against SafeCoarsen, we built a richer DB with deliberate edge cases.
 
@@ -326,8 +326,8 @@ For each row in either output we compute its **ground-truth metric** (count of e
 ## 4. Evaluation 3 — Large-Scale Sweep
 
 **Scripts:**
-- [setup_huge_db.py](setup_huge_db.py) — builds `demo_huge.duckdb`
-- [eval_huge.py](eval_huge.py) — sweeps 7 contributor thresholds × 3 diversity thresholds
+- [setup_huge_db.py](../../src/safecoarsen/datasets/setup_huge_db.py) — builds `demo_huge.duckdb`
+- [eval_huge.py](../../evaluations/eval_huge.py) — sweeps 7 contributor thresholds × 3 diversity thresholds
 
 The first two evaluations used 6 and 13 departments. To produce numbers at the scale a real privacy review would require, we built a much larger synthetic org and swept across many threshold values.
 
@@ -361,15 +361,15 @@ Acme Corp (root)
 
 **Mono-seniority departments: 57 of 90 (63%)** — engineered via salary ranges that fall entirely inside one band. Examples: every Customer Support / Logistics / Brand / People Ops dept is all-junior; the Research Group, Corporate Legal, and most of Executive Office are all-senior.
 
-![Department size distribution](images/04_dept_size_distribution.png)
+![Department size distribution](../images/04_dept_size_distribution.png)
 
 The headcount-vs-threshold view below shows exactly which departments fall under which `k`:
 
-![Department headcount with threshold lines](images/05_dept_sizes_with_thresholds.png)
+![Department headcount with threshold lines](../images/05_dept_sizes_with_thresholds.png)
 
 And the seniority-diversity profile that drives the `d ≥ 2` and `d ≥ 3` leak counts:
 
-![Seniority diversity per department](images/10_seniority_breakdown.png)
+![Seniority diversity per department](../images/10_seniority_breakdown.png)
 
 ### 4.2 Sweep results
 
@@ -403,23 +403,23 @@ SELECT department, AVG(salary) AS avg_salary FROM compensation GROUP BY departme
 | Leaks repaired | **499 / 499 (100%)** |
 | Median rewriter latency | 47 ms |
 
-![Leaks: naive vs SafeCoarsen](images/01_leaks_vs_safecoarsen.png)
+![Leaks: naive vs SafeCoarsen](../images/01_leaks_vs_safecoarsen.png)
 
 The bar chart shows what the table summarises: every red bar (a violation under naive SQL) is matched by a green bar at zero. The `d ≥ 1` config has no naive leaks because every department by definition has ≥ 1 seniority level.
 
-![Utility curve](images/02_utility_curve.png)
+![Utility curve](../images/02_utility_curve.png)
 
 The utility decay is monotone — stricter threshold, fewer groups returned. Notice how `k ≥ 25` is the inflection point: utility drops below 50%, and rollups start surfacing at the division level (visible in the next plot).
 
-![Rollup distribution](images/03_rollup_distribution.png)
+![Rollup distribution](../images/03_rollup_distribution.png)
 
 Each stacked bar = one threshold setting. Blue (dept-level) shrinks as `k` grows; orange (group), green (division), and finally purple (root) take over. At `k ≥ 250` only 1 of the 7 returned rows is a real department — the rest are rolled-up parents.
 
-![Privacy–utility frontier](images/06_privacy_utility_frontier.png)
+![Privacy–utility frontier](../images/06_privacy_utility_frontier.png)
 
 Each point is one threshold setting. Up-and-left = high privacy / low utility; down-and-right = high utility / few leaks to fix. Diversity points (squares) sit visibly off the contributor curve — they fix a different *kind* of leak (mono-seniority groups) at a different utility cost.
 
-![Rewrite latency](images/07_rewrite_latency.png)
+![Rewrite latency](../images/07_rewrite_latency.png)
 
 Sub-200 ms across all configs on a 2,940-row DB; median 47 ms. The rewriter is not the bottleneck.
 
@@ -427,7 +427,7 @@ Sub-200 ms across all configs on a 2,940-row DB; median 47 ms. The rewriter is n
 
 Before zooming in on individual thresholds, the heatmap below shows the full picture: every department (rows, sorted by size, with headcount in parentheses) crossed with every contributor threshold (columns). Pink = leak at that `k`, green = safe. The "leak" count per column matches the bar-chart numbers above.
 
-![Leak heatmap](images/08_leak_heatmap.png)
+![Leak heatmap](../images/08_leak_heatmap.png)
 
 Reading top-to-bottom you can see exactly when a department crosses out of the safe zone. The 7 large departments at the top stay green almost all the way to `k ≥ 250`. The C-suite singletons at the bottom leak under every threshold.
 
@@ -638,30 +638,30 @@ python make_plots.py             # regenerate all 10 plots in images/
 
 | Path | Purpose |
 |---|---|
-| [text2sql_agent_v2.py](text2sql_agent_v2.py) | LangGraph agent + `Text2SQLSession` |
-| [sql_rewriter_v2/](sql_rewriter_v2/) | SafeCoarsen rewriter, policies, ledger |
-| [setup_demo_db.py](setup_demo_db.py) | Builds `demo.duckdb` (6 depts, 97 employees) |
-| [setup_complex_db.py](setup_complex_db.py) | Builds `demo_complex.duckdb` (13 depts, 144 employees, edge cases) |
-| [setup_huge_db.py](setup_huge_db.py) | Builds `demo_huge.duckdb` (90 depts, 27 groups, 8 divisions, 2,940 employees) |
-| [eval_harness.py](eval_harness.py) | Eval 1 — correctness harness (16 tests across 7 suites) |
-| [eval_failure_cases.py](eval_failure_cases.py) | Eval 2 — naive-vs-safe contrast harness (4 scenarios) |
-| [eval_huge.py](eval_huge.py) | Eval 3 — large-scale sweep (10 threshold points) |
-| [make_plots.py](make_plots.py) | Regenerates all plots in [images/](images/) |
+| [text2sql_agent_v2.py](../../src/safecoarsen/agent.py) | LangGraph agent + `Text2SQLSession` |
+| [sql_rewriter_v2/](../../src/safecoarsen/rewriter/) | SafeCoarsen rewriter, policies, ledger |
+| [setup_demo_db.py](../../src/safecoarsen/datasets/setup_demo_db.py) | Builds `demo.duckdb` (6 depts, 97 employees) |
+| [setup_complex_db.py](../../src/safecoarsen/datasets/setup_complex_db.py) | Builds `demo_complex.duckdb` (13 depts, 144 employees, edge cases) |
+| [setup_huge_db.py](../../src/safecoarsen/datasets/setup_huge_db.py) | Builds `demo_huge.duckdb` (90 depts, 27 groups, 8 divisions, 2,940 employees) |
+| [eval_harness.py](../../evaluations/eval_harness.py) | Eval 1 — correctness harness (16 tests across 7 suites) |
+| [eval_failure_cases.py](../../evaluations/eval_failure_cases.py) | Eval 2 — naive-vs-safe contrast harness (4 scenarios) |
+| [eval_huge.py](../../evaluations/eval_huge.py) | Eval 3 — large-scale sweep (10 threshold points) |
+| [make_plots.py](../../src/safecoarsen/visualization.py) | Regenerates all plots in [images/](../images/) |
 
-**Plots (in [images/](images/)):**
+**Plots (in [images/](../images/)):**
 
 | File | Shows |
 |---|---|
-| [01_leaks_vs_safecoarsen.png](images/01_leaks_vs_safecoarsen.png) | Naive vs SafeCoarsen leak counts per threshold |
-| [02_utility_curve.png](images/02_utility_curve.png) | Utility decay across the contributor / diversity sweeps |
-| [03_rollup_distribution.png](images/03_rollup_distribution.png) | Where in the hierarchy SafeCoarsen output sits at each threshold |
-| [04_dept_size_distribution.png](images/04_dept_size_distribution.png) | Headcount-bucket distribution across the 90 departments |
-| [05_dept_sizes_with_thresholds.png](images/05_dept_sizes_with_thresholds.png) | Sorted dept sizes overlaid with all 7 contributor thresholds |
-| [06_privacy_utility_frontier.png](images/06_privacy_utility_frontier.png) | Privacy–utility tradeoff scatter across all configs |
-| [07_rewrite_latency.png](images/07_rewrite_latency.png) | Per-query rewriter latency |
-| [08_leak_heatmap.png](images/08_leak_heatmap.png) | Per-department × per-threshold leak status |
-| [09_summary_dashboard.png](images/09_summary_dashboard.png) | Four-panel headline dashboard |
-| [10_seniority_breakdown.png](images/10_seniority_breakdown.png) | Departments grouped by seniority diversity (d=1 / d=2 / d=3) |
+| [01_leaks_vs_safecoarsen.png](../images/01_leaks_vs_safecoarsen.png) | Naive vs SafeCoarsen leak counts per threshold |
+| [02_utility_curve.png](../images/02_utility_curve.png) | Utility decay across the contributor / diversity sweeps |
+| [03_rollup_distribution.png](../images/03_rollup_distribution.png) | Where in the hierarchy SafeCoarsen output sits at each threshold |
+| [04_dept_size_distribution.png](../images/04_dept_size_distribution.png) | Headcount-bucket distribution across the 90 departments |
+| [05_dept_sizes_with_thresholds.png](../images/05_dept_sizes_with_thresholds.png) | Sorted dept sizes overlaid with all 7 contributor thresholds |
+| [06_privacy_utility_frontier.png](../images/06_privacy_utility_frontier.png) | Privacy–utility tradeoff scatter across all configs |
+| [07_rewrite_latency.png](../images/07_rewrite_latency.png) | Per-query rewriter latency |
+| [08_leak_heatmap.png](../images/08_leak_heatmap.png) | Per-department × per-threshold leak status |
+| [09_summary_dashboard.png](../images/09_summary_dashboard.png) | Four-panel headline dashboard |
+| [10_seniority_breakdown.png](../images/10_seniority_breakdown.png) | Departments grouped by seniority diversity (d=1 / d=2 / d=3) |
 
 ---
 

@@ -146,8 +146,8 @@ Query rewriting for privacy has a long history (e.g. virtual private databases, 
 
 The system has four logical components:
 
-1. **The LangGraph agent** — a stateful pipeline of three nodes (generate, execute, format) that translates a user's natural-language question into SQL and orchestrates the response. Implemented in [text2sql_agent_v2.py](text2sql_agent_v2.py).
-2. **The SafeCoarsen rewriter** — a query interception layer that parses incoming SQL, identifies groupings, applies the active policy, and emits a privacy-safe SQL string. Implemented in [sql_rewriter_v2/](sql_rewriter_v2/), specifically `rewriter.py`.
+1. **The LangGraph agent** — a stateful pipeline of three nodes (generate, execute, format) that translates a user's natural-language question into SQL and orchestrates the response. Implemented in [text2sql_agent_v2.py](../../src/safecoarsen/agent.py).
+2. **The SafeCoarsen rewriter** — a query interception layer that parses incoming SQL, identifies groupings, applies the active policy, and emits a privacy-safe SQL string. Implemented in [sql_rewriter_v2/](../../src/safecoarsen/rewriter/), specifically `rewriter.py`.
 3. **The DuckDB backend** — an in-process columnar database that stores the `compensation`, `dept_hierarchy`, and `users` tables and executes the rewritten SQL.
 4. **The disclosure ledger** — a per-session record of what has been disclosed at what granularity, used to enforce monotone disclosure across queries within a session.
 
@@ -220,7 +220,7 @@ The state is mutated functionally — each node returns a new dict via `{**state
 
 ## 5.2 Node — generate_sql
 
-Located at [text2sql_agent_v2.py:175](text2sql_agent_v2.py#L175). The node builds a system prompt with the schema (department names and seniority bands read dynamically from DuckDB at session startup) plus rules:
+Located at [text2sql_agent_v2.py:175](../../src/safecoarsen/agent.py#L175). The node builds a system prompt with the schema (department names and seniority bands read dynamically from DuckDB at session startup) plus rules:
 
 - Return only SQL, no markdown.
 - Always qualify column names with table names.
@@ -237,7 +237,7 @@ The node calls `llm.invoke(messages)` and post-processes the response: strips ba
 
 ## 5.3 Node — execute_sql
 
-Located at [text2sql_agent_v2.py:199](text2sql_agent_v2.py#L199). This is the privacy choke-point:
+Located at [text2sql_agent_v2.py:199](../../src/safecoarsen/agent.py#L199). This is the privacy choke-point:
 
 ```python
 rewritten = rewriter.transform_query(state["sql"])
@@ -252,7 +252,7 @@ The agent never inspects `rewritten_sql`; it just runs it and trusts the result.
 
 ## 5.4 Node — format_response
 
-Located at [text2sql_agent_v2.py:217](text2sql_agent_v2.py#L217). This is purely cosmetic: print the role, the original SQL, the rewritten SQL, the results (filtering rows whose values include the `__suppressed__` sentinel), and any error.
+Located at [text2sql_agent_v2.py:217](../../src/safecoarsen/agent.py#L217). This is purely cosmetic: print the role, the original SQL, the rewritten SQL, the results (filtering rows whose values include the `__suppressed__` sentinel), and any error.
 
 ## 5.5 Conditional routing
 
@@ -323,7 +323,7 @@ The fields:
 - `CONSTRAINT`: the SQL-style expression that the predicate enforces. The rewriter parses this to know what columns to surface.
 - `ON FAIL KILL`: if no safe coarsening exists, suppress the row rather than weaken the policy.
 
-The parser lives in `DFCPolicy.from_policy_str` ([sql_rewriter_v2/policy.py](sql_rewriter_v2/policy.py)). Field order is flexible; the parser tokenises on keyword positions.
+The parser lives in `DFCPolicy.from_policy_str` ([sql_rewriter_v2/policy.py](../../src/safecoarsen/rewriter/policy.py)). Field order is flexible; the parser tokenises on keyword positions.
 
 ## 6.2 Predicate families
 
@@ -449,7 +449,7 @@ The fix is to ensure that within a session, the rewriter never returns a label *
 3. Otherwise, replace `L` with the existing-coarser-disclosure label.
 4. Update the ledger with the new entry.
 
-The ledger lives in [sql_rewriter_v2/disclose_ledger.py](sql_rewriter_v2/disclose_ledger.py) and is exposed via `Text2SQLSession.ledger_state()`. `set_role` and `set_predicate` call `reset_ledger` because the privacy model has changed and the previous ledger is no longer applicable.
+The ledger lives in [sql_rewriter_v2/disclose_ledger.py](../../src/safecoarsen/rewriter/disclose_ledger.py) and is exposed via `Text2SQLSession.ledger_state()`. `set_role` and `set_predicate` call `reset_ledger` because the privacy model has changed and the previous ledger is no longer applicable.
 
 ## 7.3 Behaviour observed in evaluation
 
@@ -494,7 +494,7 @@ Bands are administrator-declared and applied at seed time; an employee's seniori
 
 ## 8.2 demo.duckdb (small)
 
-Used by the correctness harness (Eval 1). 6 departments, 97 employees, 3-level hierarchy (departments → divisions → root). The configuration is in [setup_demo_db.py](setup_demo_db.py).
+Used by the correctness harness (Eval 1). 6 departments, 97 employees, 3-level hierarchy (departments → divisions → root). The configuration is in [setup_demo_db.py](../../src/safecoarsen/datasets/setup_demo_db.py).
 
 | Department | Parent | n | Salary range |
 |---|---|---:|---|
@@ -517,11 +517,11 @@ Used by the failure-case harness (Eval 2). 13 departments, 144 employees, with d
 - Mono-seniority departments engineered via tight salary ranges: Principals (all senior), Interns Program (all junior), ML Infra (all senior), Customer Support (all junior), Operations Core (all junior), Marketing (all junior), Internal Audit (all senior), CEO Office (all senior), Legal (all mid).
 - Large teams (Engineering 50, Sales 30, Operations Core 20) that pass any reasonable threshold.
 
-Configuration in [setup_complex_db.py](setup_complex_db.py).
+Configuration in [setup_complex_db.py](../../src/safecoarsen/datasets/setup_complex_db.py).
 
 ## 8.4 demo_huge.duckdb (large)
 
-Used by the sweep harness (Eval 3) and the Streamlit demo. 90 departments, 27 groups, 8 divisions, 1 root, 2,940 employees, 4-level hierarchy. Configuration in [setup_huge_db.py](setup_huge_db.py).
+Used by the sweep harness (Eval 3) and the Streamlit demo. 90 departments, 27 groups, 8 divisions, 1 root, 2,940 employees, 4-level hierarchy. Configuration in [setup_huge_db.py](../../src/safecoarsen/datasets/setup_huge_db.py).
 
 The eight divisions and their headcounts:
 
@@ -552,11 +552,11 @@ Department-size distribution:
 
 The size distribution and per-threshold pass-counts are visualised below:
 
-![Department size distribution](images/04_dept_size_distribution.png)
+![Department size distribution](../images/04_dept_size_distribution.png)
 
-![Department headcount with thresholds](images/05_dept_sizes_with_thresholds.png)
+![Department headcount with thresholds](../images/05_dept_sizes_with_thresholds.png)
 
-![Seniority-diversity breakdown per department](images/10_seniority_breakdown.png)
+![Seniority-diversity breakdown per department](../images/10_seniority_breakdown.png)
 
 ## 8.5 Synthetic data generation
 
@@ -572,7 +572,7 @@ We test the system across three orthogonal harnesses. Each is a Python script th
 
 ## 9.1 Harness 1 — Correctness invariants
 
-[eval_harness.py](eval_harness.py) verifies functional correctness on the small DB. It is the closest thing to a unit-test suite for the system. Seven suites:
+[eval_harness.py](../../evaluations/eval_harness.py) verifies functional correctness on the small DB. It is the closest thing to a unit-test suite for the system. Seven suites:
 
 | Suite | Tests | LLM calls? |
 |---|---:|---|
@@ -588,7 +588,7 @@ Suites that don't need the LLM bypass it via `rewriter.transform_query` directly
 
 ## 9.2 Harness 2 — Failure-case contrast
 
-[eval_failure_cases.py](eval_failure_cases.py) runs four scenarios on the mid DB and prints, for each, the naive SQL output (with each row marked LEAK / ok against ground truth) followed by the SafeCoarsen output and a verdict line. The four scenarios are:
+[eval_failure_cases.py](../../evaluations/eval_failure_cases.py) runs four scenarios on the mid DB and prints, for each, the naive SQL output (with each row marked LEAK / ok against ground truth) followed by the SafeCoarsen output and a verdict line. The four scenarios are:
 
 1. Contributor k ≥ 5
 2. Contributor k ≥ 10
@@ -599,14 +599,14 @@ The purpose is qualitative: to make the system's behaviour *visible* in detail, 
 
 ## 9.3 Harness 3 — Large-scale sweep
 
-[eval_huge.py](eval_huge.py) runs a 10-point sweep on the large DB:
+[eval_huge.py](../../evaluations/eval_huge.py) runs a 10-point sweep on the large DB:
 
 - Contributor: k ∈ {2, 5, 10, 25, 50, 100, 250}
 - Diversity: d ∈ {1, 2, 3}
 
 For each point it reports: naive groups returned, naive leaks, safe groups returned, safe-output violations, repair count, utility percentage, distribution of returned labels by hierarchy level, and rewrite latency. After the sweep summary it shows three detailed views (k=25, k=100, d=2) with full row listings.
 
-This harness is also the input to [make_plots.py](make_plots.py), which regenerates all 10 PNG plots in [images/](images/).
+This harness is also the input to [make_plots.py](../../src/safecoarsen/visualization.py), which regenerates all 10 PNG plots in [images/](../images/).
 
 ## 9.4 Ground-truth verification
 
@@ -806,15 +806,15 @@ Run command: `python eval_huge.py`. Runtime ≈ 8 seconds (no LLM, 10 sweep poin
 
 The same numbers as a bar chart:
 
-![Leaks: naive vs SafeCoarsen](images/01_leaks_vs_safecoarsen.png)
+![Leaks: naive vs SafeCoarsen](../images/01_leaks_vs_safecoarsen.png)
 
 The summary dashboard:
 
-![Evaluation dashboard](images/09_summary_dashboard.png)
+![Evaluation dashboard](../images/09_summary_dashboard.png)
 
 Per-department leak status across all contributor thresholds (rows are sorted by department size; pink = leak at that k, green = safe):
 
-![Leak heatmap](images/08_leak_heatmap.png)
+![Leak heatmap](../images/08_leak_heatmap.png)
 
 ## 12.2 Detailed view — Contributor k ≥ 25
 
@@ -925,15 +925,15 @@ How granularity decays as `k` increases (contributor):
 
 The curve is monotone (stricter threshold → fewer safe groups → larger average group). There are no exceptions, no surprises, no inversions.
 
-![Utility curve](images/02_utility_curve.png)
+![Utility curve](../images/02_utility_curve.png)
 
 The hierarchy-level distribution at each threshold makes the rolling-up behaviour explicit:
 
-![Rollup distribution](images/03_rollup_distribution.png)
+![Rollup distribution](../images/03_rollup_distribution.png)
 
 And the privacy–utility frontier as a scatter:
 
-![Privacy-utility frontier](images/06_privacy_utility_frontier.png)
+![Privacy-utility frontier](../images/06_privacy_utility_frontier.png)
 
 ## 12.6 Latency
 
@@ -943,7 +943,7 @@ The slowest config (`d ≥ 1`, 177 ms) is the one where every leaf passes indivi
 
 For comparison, the underlying DuckDB query alone — `SELECT department, AVG(salary) ...` against the 2,940-row table — runs in single-digit milliseconds. The rewriter is therefore the dominant cost, but at 47 ms median it is not the system bottleneck (typical end-to-end LLM call latency is 500–2,000 ms).
 
-![Rewriter latency](images/07_rewrite_latency.png)
+![Rewriter latency](../images/07_rewrite_latency.png)
 
 ---
 
@@ -1003,7 +1003,7 @@ It works less well when:
 
 # 14. Frontend Demo (Streamlit)
 
-[app.py](app.py) is a five-step wizard that walks a user through the system narrative.
+[app.py](../../app.py) is a five-step wizard that walks a user through the system narrative.
 
 ## 14.1 Five steps
 
@@ -1026,7 +1026,7 @@ This was a deliberate UX choice. The traditional analytics-demo pattern is "show
 - A single `_bootstrap()` cached resource ensures only one DuckDB connection is opened (the rewriter's `kill` UDF cannot be re-registered on a second connection to the same file).
 - Steps 1–4 do not call the LLM, so they are instant. Step 5 uses the cached `Text2SQLSession` for real GPT-4o calls.
 - Row-level highlighting uses a pandas Styler with custom CSS classes (`leak-row`, `safe-row`) and per-hierarchy-level tinting on the safe table.
-- All embedded plots are pre-generated PNGs from [images/](images/), so the page renders instantly even on slow connections.
+- All embedded plots are pre-generated PNGs from [images/](../images/), so the page renders instantly even on slow connections.
 
 To run: `uv run streamlit run app.py` (or `streamlit run app.py` if your environment is already activated).
 
@@ -1174,7 +1174,7 @@ python make_pdf.py             # converts TECHNICAL_REPORT.md to TECHNICAL_REPOR
 
 ## A.1 The contributor predicate family
 
-[text2sql_agent_v2.py:105–123](text2sql_agent_v2.py#L105-L123)
+[text2sql_agent_v2.py:105–123](../../src/safecoarsen/agent.py#L105-L123)
 
 ```python
 def _make_predicate(dim_values: dict):
@@ -1200,7 +1200,7 @@ def _label(parent: str, children: list) -> str:
 
 ## A.2 The execute_sql node
 
-[text2sql_agent_v2.py:199–210](text2sql_agent_v2.py#L199-L210)
+[text2sql_agent_v2.py:199–210](../../src/safecoarsen/agent.py#L199-L210)
 
 ```python
 def make_execute_sql_node(rewriter: SQLRewriter):
@@ -1221,7 +1221,7 @@ def make_execute_sql_node(rewriter: SQLRewriter):
 
 ## A.3 Building the LangGraph
 
-[text2sql_agent_v2.py:300–316](text2sql_agent_v2.py#L300-L316)
+[text2sql_agent_v2.py:300–316](../../src/safecoarsen/agent.py#L300-L316)
 
 ```python
 def build_graph(rewriter: SQLRewriter, llm: ChatOpenAI, schema_context: str):
@@ -1241,7 +1241,7 @@ def build_graph(rewriter: SQLRewriter, llm: ChatOpenAI, schema_context: str):
 
 ## A.4 Ground-truth verification helper
 
-[eval_huge.py](eval_huge.py)
+[eval_huge.py](../../evaluations/eval_huge.py)
 
 ```python
 def label_count(conn, label, desc):
@@ -1260,7 +1260,7 @@ This is the function that makes our privacy claims independently verifiable: eve
 
 ## A.5 The diversity predicate family
 
-[text2sql_agent_v2.py:130–154](text2sql_agent_v2.py#L130-L154)
+[text2sql_agent_v2.py:130–154](../../src/safecoarsen/agent.py#L130-L154)
 
 ```python
 def _build_diversity_family(seniority_by_dept: dict):
@@ -1296,35 +1296,35 @@ def _build_diversity_family(seniority_by_dept: dict):
 
 | Path | Lines | Purpose |
 |---|---:|---|
-| [text2sql_agent_v2.py](text2sql_agent_v2.py) | 472 | LangGraph agent + Text2SQLSession |
-| [sql_rewriter_v2/rewriter.py](sql_rewriter_v2/rewriter.py) | ~2500 | Core SafeCoarsen rewriter |
-| [sql_rewriter_v2/policy.py](sql_rewriter_v2/policy.py) | 963 | DFC policy parser |
-| [sql_rewriter_v2/safe_coarsen.py](sql_rewriter_v2/safe_coarsen.py) | 316 | Coarsening algorithm |
-| [sql_rewriter_v2/disclose_ledger.py](sql_rewriter_v2/disclose_ledger.py) | 423 | Disclosure ledger |
-| [sql_rewriter_v2/__init__.py](sql_rewriter_v2/__init__.py) | 7 | Public API |
+| [text2sql_agent_v2.py](../../src/safecoarsen/agent.py) | 472 | LangGraph agent + Text2SQLSession |
+| [sql_rewriter_v2/rewriter.py](../../src/safecoarsen/rewriter/rewriter.py) | ~2500 | Core SafeCoarsen rewriter |
+| [sql_rewriter_v2/policy.py](../../src/safecoarsen/rewriter/policy.py) | 963 | DFC policy parser |
+| [sql_rewriter_v2/safe_coarsen.py](../../src/safecoarsen/rewriter/safe_coarsen.py) | 316 | Coarsening algorithm |
+| [sql_rewriter_v2/disclose_ledger.py](../../src/safecoarsen/rewriter/disclose_ledger.py) | 423 | Disclosure ledger |
+| [sql_rewriter_v2/__init__.py](../../src/safecoarsen/rewriter/__init__.py) | 7 | Public API |
 
 ## B.2 Database setup
 
 | Path | Builds | Size |
 |---|---|---|
-| [setup_demo_db.py](setup_demo_db.py) | demo.duckdb | 6 depts / 97 employees |
-| [setup_complex_db.py](setup_complex_db.py) | demo_complex.duckdb | 13 depts / 144 employees |
-| [setup_huge_db.py](setup_huge_db.py) | demo_huge.duckdb | 90 depts / 2,940 employees |
+| [setup_demo_db.py](../../src/safecoarsen/datasets/setup_demo_db.py) | demo.duckdb | 6 depts / 97 employees |
+| [setup_complex_db.py](../../src/safecoarsen/datasets/setup_complex_db.py) | demo_complex.duckdb | 13 depts / 144 employees |
+| [setup_huge_db.py](../../src/safecoarsen/datasets/setup_huge_db.py) | demo_huge.duckdb | 90 depts / 2,940 employees |
 
 ## B.3 Evaluation harnesses
 
 | Path | What it tests |
 |---|---|
-| [eval_harness.py](eval_harness.py) | 16 correctness invariants on demo.duckdb |
-| [eval_failure_cases.py](eval_failure_cases.py) | 4 naive-vs-safe scenarios on demo_complex.duckdb |
-| [eval_huge.py](eval_huge.py) | 10-point sweep on demo_huge.duckdb |
+| [eval_harness.py](../../evaluations/eval_harness.py) | 16 correctness invariants on demo.duckdb |
+| [eval_failure_cases.py](../../evaluations/eval_failure_cases.py) | 4 naive-vs-safe scenarios on demo_complex.duckdb |
+| [eval_huge.py](../../evaluations/eval_huge.py) | 10-point sweep on demo_huge.duckdb |
 
 ## B.4 Visualisation
 
 | Path | Output |
 |---|---|
-| [make_plots.py](make_plots.py) | 10 PNGs in [images/](images/) |
-| [images/](images/) | All evaluation plots |
+| [make_plots.py](../../src/safecoarsen/visualization.py) | 10 PNGs in [images/](../images/) |
+| [images/](../images/) | All evaluation plots |
 
 ## B.5 Reports
 
@@ -1337,7 +1337,7 @@ def _build_diversity_family(seniority_by_dept: dict):
 
 | Path | Purpose |
 |---|---|
-| [app.py](app.py) | 5-step Streamlit wizard |
+| [app.py](../../app.py) | 5-step Streamlit wizard |
 
 ---
 

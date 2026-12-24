@@ -9,8 +9,8 @@ naively and through SafeCoarsen, verifies every safe-output row
 against ground truth, and reports leak counts + utility.
 
 Run:
-    python setup_huge_db.py        # once
-    python eval_huge.py
+    python -m safecoarsen.datasets.setup_huge_db        # once
+    python evaluations/eval_huge.py
 """
 
 from __future__ import annotations
@@ -21,11 +21,14 @@ import time
 from dataclasses import dataclass
 
 from dotenv import load_dotenv
-load_dotenv()
+from safecoarsen.paths import ENV_FILE
+load_dotenv(ENV_FILE)
 
-from text2sql_agent_v2 import Text2SQLSession
+from safecoarsen.agent import Text2SQLSession
 
-DB_PATH = "demo_huge.duckdb"
+from safecoarsen.paths import DATA_DIR
+
+DB_PATH = str(DATA_DIR / "demo_huge.duckdb")
 REF_SQL = (
     "SELECT department, AVG(salary) AS avg_salary "
     "FROM compensation GROUP BY department"
@@ -321,7 +324,7 @@ def print_detailed_case(
 def main() -> int:
     if not os.path.exists(DB_PATH):
         print(f"{DB_PATH} not found. Building it...")
-        from setup_huge_db import build
+        from safecoarsen.datasets.setup_huge_db import build
         build()
     if not os.environ.get("OPENAI_API_KEY"):
         print("Error: OPENAI_API_KEY required.")

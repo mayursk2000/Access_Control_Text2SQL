@@ -11,8 +11,10 @@ import os
 import sys
 from markdown_pdf import MarkdownPdf, Section
 
-INPUT = "TECHNICAL_REPORT.md"
-OUTPUT = "TECHNICAL_REPORT.pdf"
+from safecoarsen.paths import IMAGE_DIR, REPORT_DIR
+
+INPUT = str(REPORT_DIR / "TECHNICAL_REPORT.md")
+OUTPUT = str(REPORT_DIR / "TECHNICAL_REPORT.pdf")
 
 CSS = """
 @page { margin: 0.85in 0.7in 0.85in 0.7in; }
@@ -137,7 +139,7 @@ def main() -> int:
     if not os.path.exists(INPUT):
         print(f"Error: {INPUT} not found.")
         return 1
-    if not os.path.exists("images"):
+    if not IMAGE_DIR.exists():
         print("Warning: images/ folder not found — embedded plots will not render.")
 
     print(f"Reading {INPUT} ...")
@@ -148,7 +150,7 @@ def main() -> int:
     pdf = MarkdownPdf(toc_level=2, optimize=True)
     pdf.meta["title"] = "SafeCoarsen — Technical Reference Report"
     pdf.meta["author"] = "Praj"
-    pdf.add_section(Section(markdown, paper_size="Letter"), user_css=CSS)
+    pdf.add_section(Section(markdown, paper_size="Letter", root=str(REPORT_DIR)), user_css=CSS)
     pdf.save(OUTPUT)
 
     size_kb = os.path.getsize(OUTPUT) // 1024
