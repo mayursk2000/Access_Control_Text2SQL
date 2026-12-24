@@ -31,6 +31,7 @@ from safecoarsen.visualization import (
 )
 
 from safecoarsen.paths import DATA_DIR, IMAGE_DIR
+from safecoarsen.demo_runtime import create_demo_connection
 
 DB_PATH = str(DATA_DIR / "demo_huge.duckdb")
 
@@ -69,35 +70,37 @@ st.markdown("""
 
 
 # ---------------------------------------------------------------------------
-# Cached resources
+# Per-visitor resources
 # ---------------------------------------------------------------------------
 
-@st.cache_resource
 def _bootstrap():
-    """Single shared bundle so we never open two DuckDB connections to the same file
-    (DuckDB rejects re-registering the `kill` UDF across connections to the same DB)."""
+    """Keep walkthrough state and its writable database private to this visitor."""
     if not os.path.exists(DB_PATH):
         st.error(f"`{DB_PATH}` not found. Run `python -m safecoarsen.datasets.setup_huge_db` first.")
         st.stop()
 
-    if os.environ.get("OPENAI_API_KEY"):
-        from safecoarsen.agent import Text2SQLSession
-        sess = Text2SQLSession(db_path=DB_PATH)
-        conn, rw, ledger = sess.conn, sess.rewriter, sess._ledger
-    else:
-        conn, rw, ledger = open_session(DB_PATH)
-        sess = None
-    desc = build_descendants(conn)
-    return conn, rw, ledger, desc, sess
+    if "_walkthrough_bundle" not in st.session_state:
+        conn = create_demo_connection(DB_PATH)
+        conn, rw, ledger = open_session(DB_PATH, connection=conn)
+        st.session_state._walkthrough_bundle = (conn, rw, ledger, build_descendants(conn))
+    return st.session_state._walkthrough_bundle
 
 
 def get_rewriter():
-    conn, rw, ledger, desc, _ = _bootstrap()
-    return conn, rw, ledger, desc
+    return _bootstrap()
 
 
 def get_llm_session():
-    return _bootstrap()[4]
+    if "_chat_session" not in st.session_state:
+        from safecoarsen.agent import Text2SQLSession
+
+        conn = create_demo_connection(DB_PATH)
+        try:
+            st.session_state._chat_session = Text2SQLSession(DB_PATH, connection=conn)
+        except Exception:
+            conn.close()
+            raise
+    return st.session_state._chat_session
 
 
 @st.cache_data
@@ -192,7 +195,7 @@ with st.sidebar:
         )
 
     st.divider()
-    st.caption(f"Database: `{DB_PATH}`")
+    st.caption("Synthetic HR compensation data")
     overview = get_db_overview()
     st.caption(f"{overview['n_dept']} departments • {overview['n_emp']:,} employees")
 
@@ -670,7 +673,8 @@ def page_try():
     )
 
     if not os.environ.get("OPENAI_API_KEY"):
-        st.error("`OPENAI_API_KEY` not set. Add it to your `.env` to enable this tab.")
+        st.info("Live chat is not enabled for this demo. Use the first four steps "
+                "to explore privacy policies and compare the query results.")
         return
 
     session = get_llm_session()

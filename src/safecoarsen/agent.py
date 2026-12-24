@@ -323,8 +323,14 @@ def build_graph(rewriter: SQLRewriter, llm: ChatOpenAI, schema_context: str) -> 
 class Text2SQLSession:
     """Manages the SQLRewriter, policy, and role for an interactive session."""
 
-    def __init__(self, db_path: str, openai_api_key: Optional[str] = None):
-        self.conn = duckdb.connect(db_path)
+    def __init__(
+        self,
+        db_path: str,
+        openai_api_key: Optional[str] = None,
+        *,
+        connection: duckdb.DuckDBPyConnection | None = None,
+    ):
+        self.conn = connection if connection is not None else duckdb.connect(db_path)
 
         # Build disclosure ledger — enforces monotone disclosure across queries
         hier_rows = self.conn.execute(

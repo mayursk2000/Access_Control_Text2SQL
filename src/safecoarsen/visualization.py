@@ -74,8 +74,8 @@ LEVEL_ORDER = ["dept", "group", "division", "root"]
 # Setup: build a rewriter directly (no LLM)
 # ---------------------------------------------------------------------------
 
-def open_session(db_path: str):
-    conn = duckdb.connect(db_path)
+def open_session(db_path: str, *, connection: duckdb.DuckDBPyConnection | None = None):
+    conn = connection if connection is not None else duckdb.connect(db_path)
     hier = conn.execute("SELECT node, parent FROM dept_hierarchy").fetchall()
     ledger = DisclosureLedger(build_hierarchy_dict(hier))
     rw = SQLRewriter(conn=conn, ledger=ledger)

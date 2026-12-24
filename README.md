@@ -52,6 +52,23 @@ Copy `.env.example` to `.env` and set `OPENAI_API_KEY` to use the GPT-4o agent a
 
 The package is intended for an editable installation from this research checkout so it can locate the supplied databases and documentation assets. Database paths are resolved relative to the repository. Set `SAFECOARSEN_DATA_DIR` to use a separate directory; it must contain or be populated with the three demo databases.
 
+## Share the demo on Streamlit Community Cloud
+
+In [Streamlit Community Cloud](https://share.streamlit.io/), create an app with:
+
+- Repository: `mayursk2000/Access_Control_Text2SQL`
+- Branch: `main`
+- Main file: `app.py`
+- Python version: `3.13` in Advanced settings
+
+The first four walkthrough steps work without secrets. To enable live chat, add
+`OPENAI_API_KEY = "your-key"` in the app's Secrets settings. Model requests use that
+key's account and incur its API charges. Keep the key out of GitHub.
+
+Each visitor gets a separate in-memory copy of the synthetic database and a private
+disclosure ledger. The walkthrough and live chat also use separate database sessions.
+The deployed app's URL is the link to share with viewers.
+
 ## Reproduce the databases and figures
 
 The databases are synthetic and already included. These commands replace them with seeded reproductions:
