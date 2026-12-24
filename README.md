@@ -48,7 +48,7 @@ uv run streamlit run app.py
 
 For pip, create and activate a virtual environment, then run `python -m pip install -r requirements.txt` and `streamlit run app.py`.
 
-The Streamlit app is a single-page privacy playground. Switch between contributor-count (`k`) and seniority-diversity (`l`) policies, adjust the threshold, and see the original and rewritten results update automatically. Policy cards explain what is checked, and a clickable architecture diagram walks through generation, SQL validation, policy rewriting, execution, and release verification. SQL details are collapsed by default. Samples and the plotting pipeline need no API key.
+The Streamlit app opens with a working sample question and side-by-side answers. Switch between contributor-count (`k`) and seniority-diversity (`l`) policies to update the results automatically. The visitor-key question form follows the answer; SQL, policy explanations, and the interactive architecture diagram are collapsed until needed. Samples and the plotting pipeline need no API key.
 
 For live questions, visitors enter their own OpenAI API key in the password field. Each request uses that visitor's key with GPT-4o; it never falls back to the host's key. The key is sent to the app server and OpenAI, kept in that visitor's Streamlit session, and is not written to project files. **Forget my key** clears the input. Requests are billed to the visitor's OpenAI account.
 
