@@ -2,8 +2,9 @@
 headless = true
 
 [theme]
-primaryColor = "#4c78a8"
-backgroundColor = "#ffffff"
-secondaryBackgroundColor = "#f7f9fc"
-textColor = "#1f1f1f"
+base = "dark"
+primaryColor = "#66f0c5"
+backgroundColor = "#0b111b"
+secondaryBackgroundColor = "#101b2a"
+textColor = "#edf4ff"
 font = "sans serif"

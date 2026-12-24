@@ -36,6 +36,21 @@ class PlaygroundTests(unittest.TestCase):
             with self.subTest(sql=sql), self.assertRaises(ValueError):
                 validate_query(sql)
 
+    def test_diversity_checks_seniority_instead_of_group_size(self):
+        result = self.engine.run(next(iter(SAMPLES.values())), 2, "diversity")
+        self.assertEqual(result.policy, "diversity")
+        self.assertGreater(result.small_groups, 0)
+        self.assertTrue(all(value >= 2 for value in result.safe_diversities))
+        self.assertTrue(any(people >= 25 and levels == 1 for people, levels in
+                            zip(result.raw_counts, result.raw_diversities)))
+
+    def test_switching_policies_updates_the_enforcement_context(self):
+        sql = next(iter(SAMPLES.values()))
+        self.engine.run(sql, 2, "diversity")
+        result = self.engine.run(sql, 50, "contributor")
+        self.assertEqual(result.policy, "contributor")
+        self.assertTrue(all(count >= 50 for count in result.safe_counts))
+
     def test_host_key_is_never_a_fallback(self):
         with patch.dict(os.environ, {"OPENAI_API_KEY": "host-placeholder"}):
             with self.assertRaises(ValueError):

@@ -1,6 +1,6 @@
 """Small, inspectable query workflow for the public demo."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import sqlglot
@@ -57,10 +57,21 @@ class QueryComparison:
     raw_counts: list[int]
     safe_counts: list[int]
     threshold: int
+    policy: str = "contributor"
+    raw_diversities: list[int] = field(default_factory=list)
+    safe_diversities: list[int] = field(default_factory=list)
+
+    @property
+    def raw_policy_values(self) -> list[int]:
+        return self.raw_counts if self.policy == "contributor" else self.raw_diversities
+
+    @property
+    def safe_policy_values(self) -> list[int]:
+        return self.safe_counts if self.policy == "contributor" else self.safe_diversities
 
     @property
     def small_groups(self) -> int:
-        return sum(count < self.threshold for count in self.raw_counts)
+        return sum(count < self.threshold for count in self.raw_policy_values)
 
 
 class DemoEngine:
@@ -69,19 +80,25 @@ class DemoEngine:
         _, self.rewriter, self.ledger = open_session(str(db_path), connection=self.conn)
         self.descendants = build_descendants(self.conn)
         self.threshold = None
+        self.policy = "contributor"
         swap_policy(self.rewriter, "contributor")
 
     def close(self) -> None:
         self.conn.close()
 
-    def run(self, sql: str, threshold: int) -> QueryComparison:
+    def run(self, sql: str, threshold: int, policy: str = "contributor") -> QueryComparison:
         query = validate_query(sql)
-        if threshold not in (2, 5, 10, 25, 50, 100, 250):
-            raise ValueError("Choose a supported minimum group size.")
-        if self.threshold != threshold:
+        options = {"contributor": (2, 5, 10, 25, 50, 100, 250), "diversity": (1, 2, 3)}
+        if policy not in options or threshold not in options[policy]:
+            raise ValueError("Choose a supported privacy policy and threshold.")
+        if self.threshold != threshold or self.policy != policy:
             self.ledger.reset("plots")
             self.threshold = threshold
-        set_thresholds(self.conn, k=threshold, d=1)
+        if self.policy != policy:
+            swap_policy(self.rewriter, policy)
+            self.policy = policy
+        set_thresholds(self.conn, k=threshold if policy == "contributor" else 1,
+                       d=threshold if policy == "diversity" else 1)
         cursor = self.conn.execute(sql)
         columns = [column[0] for column in cursor.description]
         raw_rows = cursor.fetchall()
@@ -90,20 +107,26 @@ class DemoEngine:
         where = query.args.get("where")
         condition = where.this.sql(dialect="duckdb") if where else "TRUE"
 
-        def count_people(row: tuple) -> int:
+        def group_metrics(row: tuple) -> tuple[int, int]:
             label = str(row[0])
             leaves = sorted(self.descendants.get(label) or {label})
             placeholders = ",".join("?" for _ in leaves)
             return self.conn.execute(
-                f"SELECT COUNT(DISTINCT employee_id) FROM compensation "
+                f"SELECT COUNT(DISTINCT employee_id), COUNT(DISTINCT seniority) FROM compensation "
                 f"WHERE department IN ({placeholders}) AND ({condition})", leaves,
-            ).fetchone()[0]
+            ).fetchone()
 
-        raw_counts = [count_people(row) for row in raw_rows]
-        safe_counts = [count_people(row) for row in safe_rows]
-        if any(count < threshold for count in safe_counts):
-            raise ValueError("This query could not produce a result meeting the selected minimum group size.")
-        return QueryComparison(sql, rewritten, columns, raw_rows, safe_rows, raw_counts, safe_counts, threshold)
+        raw_metrics = [group_metrics(row) for row in raw_rows]
+        safe_metrics = [group_metrics(row) for row in safe_rows]
+        raw_counts = [counts[0] for counts in raw_metrics]
+        safe_counts = [counts[0] for counts in safe_metrics]
+        raw_diversities = [counts[1] for counts in raw_metrics]
+        safe_diversities = [counts[1] for counts in safe_metrics]
+        policy_values = safe_counts if policy == "contributor" else safe_diversities
+        if any(value < threshold for value in policy_values):
+            raise ValueError("This query could not produce a result meeting the selected privacy policy.")
+        return QueryComparison(sql, rewritten, columns, raw_rows, safe_rows, raw_counts,
+                               safe_counts, threshold, policy, raw_diversities, safe_diversities)
 
 
 def generate_sql(question: str, api_key: str, engine: DemoEngine) -> str:
