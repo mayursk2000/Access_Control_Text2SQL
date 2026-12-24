@@ -2,7 +2,7 @@
 :root { --mint:#66f0c5; --muted:#94a3b8; --line:#243448; --ink:#edf4ff; }
 .stApp { background:radial-gradient(ellipse at 90% 0%,#12303355,transparent 38%),#0b111b; }
 .block-container { padding-top:1.2rem; padding-bottom:2rem; max-width:1440px; }
-header[data-testid="stHeader"] { background:#0b111be8; }
+header[data-testid="stHeader"] { background:transparent; }
 h1,h2,h3 { letter-spacing:-.035em; }
 h1 { font-size:clamp(1.6rem,2.5vw,2.25rem)!important; line-height:1.15!important; padding-top:.35rem!important; }
 h2 { font-size:1.5rem!important; }h3 { font-size:1.2rem!important; }
